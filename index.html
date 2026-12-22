@@ -1339,7 +1339,7 @@
         enemies.push({ ...base, radius: 20, hp: 128 * sc, maxHp: 128 * sc, speed: 150, exp: 64, score: 500, color: "#8affd1", fireCd: 2.6, wallCd: 1.8, wallT: 0, faceAng: 0, dashState: "roam", dashT: 0, dashAng: 0 });
       } else if (safeType === "medic_drone") {
         notifyNewThreat("medic_drone", "支援機 メディック・ドローン");
-        enemies.push({ ...base, radius: 17, hp: 72 * sc, maxHp: 72 * sc, speed: 185, exp: 60, score: 480, color: "#7dffb2", healCd: 0.6 });
+        enemies.push({ ...base, radius: 19, hp: 150 * sc, maxHp: 150 * sc, speed: 185, exp: 60, score: 480, color: "#7dffb2", healCd: 0.6 });
       } else if (safeType === "fission_shard") {
         enemies.push({ ...base, radius: 12, hp: 34 * sc, maxHp: 34 * sc, speed: 235, exp: 14, score: 150, color: "#B6FF9E" });
       } else {
@@ -2506,7 +2506,7 @@
           e.vx = lerp(e.vx, (dx/d)*desired + perpX * 55, extDt*2.4);
           e.vy = lerp(e.vy, (dy/d)*desired + perpY * 55, extDt*2.4);
           if ((e.healCd -= extDt) <= 0) {
-            e.healCd = 2.0;
+            e.healCd = 1.3;
             let target = null, worst = 0.999, nearest = null, nearestD = 780;
             for (const en of enemies) {
               if (!en || en === e || en.type === "medic_drone" || en.leaping) continue;
@@ -2520,12 +2520,12 @@
             if (chosen) {
               healBeams.push({ src: e, dst: chosen, life: 0.5 });
               if (target) {
-                const amt = Math.max(40, Math.round(target.maxHp * (target.isBoss ? 0.02 : 0.22)));
+                const amt = Math.max(70, Math.round(target.maxHp * (target.isBoss ? 0.03 : 0.35)));
                 target.hp = Math.min(target.maxHp, target.hp + amt);
                 spawnText(target.x, target.y - target.radius - 18, `HEAL +${amt}`, "#7dffb2", 17);
               } else {
-                const cap = Math.round(chosen.maxHp * 0.35);
-                const amt = Math.max(0, Math.min(cap - (chosen.shieldHp || 0), Math.round(chosen.maxHp * 0.18)));
+                const cap = Math.round(chosen.maxHp * 0.5);
+                const amt = Math.max(0, Math.min(cap - (chosen.shieldHp || 0), Math.round(chosen.maxHp * 0.25)));
                 chosen.shieldHp = (chosen.shieldHp || 0) + amt;
                 if (amt > 0) spawnText(chosen.x, chosen.y - chosen.radius - 18, `SHIELD +${amt}`, "#7dffb2", 15);
               }
@@ -2600,7 +2600,7 @@
               spawnText(e.x, e.y - 52, "HERO'S ENTRANCE!", "#ffd54f", 19);
               sound.bossBreak();
               const pd = Math.hypot(player.x - e.x, player.y - e.y);
-              if (pd <= 160) {
+              if (pd <= 320) {
                 if (player.parryActive > 0) {
                   onParrySuccess(true);
                   e.stunTimer = 2.4;
@@ -3238,10 +3238,10 @@
           const [tx, ty] = warpPoint(e.ultX, e.ultY, wells);
           ctx.save();
           ctx.strokeStyle = "rgba(255,213,79,0.9)"; ctx.fillStyle = "rgba(255,213,79,0.13)"; ctx.lineWidth = 3; ctx.setLineDash([12, 7]);
-          ctx.beginPath(); ctx.arc(tx, ty, 160, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.arc(tx, ty, 320, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
           ctx.setLineDash([]); ctx.strokeStyle = "rgba(255,255,255,0.85)"; ctx.lineWidth = 2;
           const prog = e.ultState === "channel" ? clamp(1 - e.ultT / 0.95, 0, 1) : 1;
-          ctx.beginPath(); ctx.arc(tx, ty, 160 * prog, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); ctx.arc(tx, ty, 320 * prog, 0, Math.PI * 2); ctx.stroke();
           ctx.restore();
         }
         if (e.type === "wind_ronin" && e.wallT > 0) {
