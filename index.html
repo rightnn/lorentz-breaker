@@ -551,6 +551,7 @@
         <button class="btn-secondary" id="btnStartSandbox" type="button">実験室 (LAB)</button>
         <button class="btn-gold" id="btnOpenTreeTitle" type="button">スキルツリー (TREE)</button>
         <button class="btn-secondary" id="btnOpenInfo" type="button">図鑑 (INFO)</button>
+        <button class="btn-secondary" id="btnOpenRanking" type="button">ランキング (RANK)</button>
       </div>
     </div>
   </div>
@@ -655,6 +656,22 @@
     </div>
   </div>
 
+  <!-- Ranking -->
+  <div id="rankingOverlay" class="overlay hidden">
+    <div class="modal-card" style="width:min(560px,95vw);">
+      <h2 class="logo-title" style="font-size:28px;">RANKING</h2>
+      <div class="logo-sub">オンラインランキング TOP10</div>
+      <div class="btn-row" style="margin:10px 0;">
+        <button class="btn-primary" id="btnRankAll" type="button">全期間</button>
+        <button class="btn-secondary" id="btnRankWeek" type="button">週間</button>
+      </div>
+      <div id="rankingList" class="mono" style="text-align:left;font-size:14px;line-height:1.9;min-height:180px;">読み込み中…</div>
+      <div class="btn-row" style="margin-bottom:0;">
+        <button class="btn-secondary" id="btnCloseRanking" type="button">閉じる</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Result -->
   <div id="resultOverlay" class="overlay hidden">
     <div class="modal-card" style="width:min(640px,95vw);">
@@ -667,6 +684,11 @@
         <div class="result-box"><div class="rk">最大 β / 固有時 τ</div><div class="rv" id="resBetaTau"></div></div>
       </div>
       <div class="sp-breakdown" id="spBreakdown"></div>
+      <div id="rankSubmitBox" style="display:flex;gap:8px;justify-content:center;align-items:center;margin:12px 0;flex-wrap:wrap;">
+        <input id="rankNameInput" type="text" maxlength="16" placeholder="名前（16文字まで）" style="background:#0a1224;border:1px solid rgba(56,242,255,0.4);color:#fff;border-radius:8px;padding:9px 12px;font-size:14px;width:200px;">
+        <button class="btn-gold" id="btnSubmitScore" type="button">ランキングに登録</button>
+        <span id="rankSubmitStatus" style="font-size:12px;color:var(--muted);"></span>
+      </div>
       <div class="btn-row" style="margin-bottom:0;">
         <button class="btn-gold" id="btnOpenTreeResult" type="button">スキルツリー</button>
         <button class="btn-primary" id="btnRetryResult" type="button">再出撃</button>
@@ -1623,7 +1645,7 @@
 
     // ==================== モーダル管理 ====================
     function hideAllOverlays() {
-      ["titleOverlay","infoOverlay","levelUpOverlay","apexOverlay","choiceOverlay","pauseOverlay","resultOverlay","skillTreeOverlay"].forEach(id => {
+      ["titleOverlay","infoOverlay","levelUpOverlay","apexOverlay","choiceOverlay","pauseOverlay","resultOverlay","skillTreeOverlay","rankingOverlay"].forEach(id => {
         document.getElementById(id).classList.add("hidden");
       });
     }
@@ -1737,6 +1759,50 @@
       return { stageSp, killSp, bossSp, parrySp, bonus, total: Math.max(1, sub + bonus) };
     }
 
+    // ==================== オンラインランキング (Supabase) ====================
+    const RANKING = { url: "https://tjtnwrbxcmaaqczddtti.supabase.co", anonKey: "sb_publishable_5iJGFlgE6gW3kNeLNygZNw_DaNle4vR" }; // SupabaseのProject URLとpublishable key (sb_publishable_...) を入れる
+    let rankSubmitted = false;
+    function rankingReady() { return Boolean(RANKING.url && RANKING.anonKey); }
+    function escHtml(t) { return String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+    async function fetchRanking(weekly) {
+      const list = document.getElementById("rankingList");
+      if (!rankingReady()) { list.textContent = "ランキングはまだ設定されていません。"; return; }
+      list.textContent = "読み込み中…";
+      try {
+        let q = `${RANKING.url}/rest/v1/scores?select=name,score,stage,kills,created_at&order=score.desc&limit=10`;
+        if (weekly) q += `&created_at=gte.${new Date(Date.now() - 7 * 864e5).toISOString()}`;
+        const res = await fetch(q, { headers: { apikey: RANKING.anonKey } });
+        if (!res.ok) throw new Error(res.status);
+        const rows = await res.json();
+        list.innerHTML = rows.length
+          ? rows.map((r, i) => `<div>${i + 1}. <b>${escHtml(r.name)}</b> — ${Number(r.score).toLocaleString()} 点 <span style="color:var(--muted);font-size:12px;">STAGE ${r.stage} / ${r.kills} 撃破</span></div>`).join("")
+          : "まだ記録がありません。最初の1位になろう！";
+      } catch (e) {
+        list.textContent = "ランキングを取得できませんでした。時間をおいて試してください。";
+      }
+    }
+    async function submitScore() {
+      const status = document.getElementById("rankSubmitStatus");
+      if (rankSubmitted) { status.textContent = "登録済みです"; return; }
+      if (!rankingReady()) { status.textContent = "ランキング未設定です"; return; }
+      const name = document.getElementById("rankNameInput").value.trim().slice(0, 16) || "名無し";
+      try { localStorage.setItem("lb_rank_name", name); } catch (e) {}
+      status.textContent = "送信中…";
+      try {
+        const res = await fetch(`${RANKING.url}/rest/v1/scores`, {
+          method: "POST",
+          headers: { apikey: RANKING.anonKey, "Content-Type": "application/json", Prefer: "return=minimal" },
+          body: JSON.stringify({ name, score: state.score, stage: state.stage, kills: state.kills, level: state.level })
+        });
+        if (!res.ok) throw new Error(res.status);
+        rankSubmitted = true;
+        status.textContent = "登録しました！";
+        document.getElementById("btnSubmitScore").disabled = true;
+      } catch (e) {
+        status.textContent = "送信に失敗しました";
+      }
+    }
+
     function endRun(kind) {
       state.resultKind = kind;
       state.screen = "RESULT";
@@ -1771,6 +1837,12 @@
           <div class="sp-line"><span>固有時最適化ボーナス</span><span class="mono">+${br.bonus}</span></div>
           <div class="sp-line total"><span>獲得 SP</span><span class="mono">+${br.total} SP (所持: ${meta.sp})</span></div>
         `;
+      const submitBox = document.getElementById("rankSubmitBox");
+      const canSubmit = state.mode === "STAGE" && state.score > 0;
+      submitBox.style.display = canSubmit ? "flex" : "none";
+      document.getElementById("btnSubmitScore").disabled = rankSubmitted;
+      document.getElementById("rankSubmitStatus").textContent = rankSubmitted ? "登録済みです" : "";
+      try { document.getElementById("rankNameInput").value = localStorage.getItem("lb_rank_name") || ""; } catch (e) {}
       document.getElementById("resultOverlay").classList.remove("hidden");
     }
 
@@ -1784,7 +1856,7 @@
       state.activeModal = null;
       state.modalQueue = [];
       state.pendingChoiceAfterModal = false;
-      state.score = 0; state.kills = 0; state.bossKills = 0;
+      state.score = 0; state.kills = 0; state.bossKills = 0; rankSubmitted = false;
       state.level = 1; state.exp = 0; state.expNext = 55;
       state.lvParry = 0; state.lvAtk = 0; state.lvHp = 0;
       state.runApex = new Set();
@@ -3491,6 +3563,11 @@
 
     // ==================== イベントバインド ====================
     document.getElementById("btnStartStage").addEventListener("click", () => startRun("STAGE", 1));
+    document.getElementById("btnOpenRanking").addEventListener("click", () => { hideAllOverlays(); document.getElementById("rankingOverlay").classList.remove("hidden"); fetchRanking(false); });
+    document.getElementById("btnRankAll").addEventListener("click", () => fetchRanking(false));
+    document.getElementById("btnRankWeek").addEventListener("click", () => fetchRanking(true));
+    document.getElementById("btnCloseRanking").addEventListener("click", () => { hideAllOverlays(); document.getElementById("titleOverlay").classList.remove("hidden"); });
+    document.getElementById("btnSubmitScore").addEventListener("click", submitScore);
     document.getElementById("btnStartSandbox").addEventListener("click", () => startRun("LAB", 1));
     document.getElementById("btnOpenTreeTitle").addEventListener("click", () => openSkillTree("TITLE"));
     document.getElementById("btnOpenTreeResult").addEventListener("click", () => openSkillTree("RESULT"));
