@@ -481,6 +481,7 @@
         <button class="lab-btn magenta" id="labFission" type="button">分裂機フィッション</button>
         <button class="lab-btn gold" id="labAegis" type="button">英雄降臨コロッサス</button>
         <button class="lab-btn" id="labMusePack" type="button">ムセ追加セット</button>
+        <button class="lab-btn magenta" id="labSanta" type="button">🎅 0.8cサンタ</button>
       </div>
 
       <div class="lab-sec-title">恒星ボス直接召喚</div>
@@ -579,6 +580,7 @@
         <div class="info-item"><b style="color:#ffd54f;">イージス・コロッサス (Stage 6〜)</b>LoLのガリオR風。着弾円を予告して空から降臨し、範囲内を吹き飛ばしてスタンさせる。着地の瞬間にパリィすると逆にコロッサスがスタンする大チャンス。通常時は収束する2連の風弾を放つ。</div>
         <div class="info-item"><b style="color:#8affd1;">ウィンド・ローニン (Stage 8〜)</b>ヤスオ風。周期的に風の壁を張って通常弾を消し去る（反射弾は貫通！）。予告のあと高速ダッシュで斬り抜け、竜巻を放つ。壁の横・後ろを取るか、パリィ反射で貫くのが正解。</div>
         <div class="info-item"><b style="color:#7dffb2;">メディック・ドローン (Stage 7〜)</b>傷ついた味方を回復ビームで大きく回復し、満タンの味方にはシールドを張る支援機。逃げ足が速いので放置すると戦線が崩れない。優先撃破推奨。</div>
+        <div class="info-item"><b style="color:#ff2e4d;">0.8c・セイント (Stage 11〜)</b>相対論サンタ。普段は星弾3連射、予告ラインのあと0.8c（γ=5/3）で突っ切り、ローレンツ収縮したソリからプレゼント爆弾を5個落としていく。プレゼントは円が満ちる前に離れるか、爆発にパリィを合わせよう。</div>
         <div class="info-item"><b style="color:#ffd54f;">10ステージ毎の恒星ボス (全6星)</b>10:シリウス / 20:ベテルギウス / 30:ベガ / 40:アルタイル / 50:リゲル / 60:アンタレス</div>
       </div>
       <div class="btn-row" style="margin-top:14px;margin-bottom:0;">
@@ -1268,7 +1270,7 @@
     function spawnEnemy(type, x, y) {
       const VALID_TYPES = [
         "chaser","lancer","bastion","diagonal","crossweaver","weaver","distorter","jammer","anchor","disruptor",
-        "prism_beam","hook_unit","boomerang_mage","meteor_caster","cage_warden","sweep_laser","fission_core","fission_shard","aegis_colossus","wind_ronin","medic_drone"
+        "prism_beam","hook_unit","boomerang_mage","meteor_caster","cage_warden","sweep_laser","fission_core","fission_shard","aegis_colossus","wind_ronin","medic_drone","santa_08c"
       ];
       const safeType = VALID_TYPES.includes(type) ? type : "chaser";
       const [sx, sy] = (Number.isFinite(x) && Number.isFinite(y)) ? [x, y] : pickSpawnPos(safeType);
@@ -1340,6 +1342,9 @@
       } else if (safeType === "medic_drone") {
         notifyNewThreat("medic_drone", "支援機 メディック・ドローン");
         enemies.push({ ...base, radius: 19, hp: 150 * sc, maxHp: 150 * sc, speed: 185, exp: 60, score: 480, color: "#7dffb2", healCd: 0.6 });
+      } else if (safeType === "santa_08c") {
+        notifyNewThreat("santa_08c", "相対論サンタ 0.8c・セイント");
+        enemies.push({ ...base, radius: 24, hp: 210 * sc, maxHp: 210 * sc, speed: 120, exp: 70, score: 620, color: "#ff2e4d", fireCd: 1.4, santaState: "roam", santaT: 1.6, dashAng: 0, faceAng: 0, giftLeft: 0, giftCd: 0 });
       } else if (safeType === "fission_shard") {
         enemies.push({ ...base, radius: 12, hp: 34 * sc, maxHp: 34 * sc, speed: 235, exp: 14, score: 150, color: "#B6FF9E" });
       } else {
@@ -1359,6 +1364,7 @@
       if (st >= 7) pool.push("distorter", "cage_warden", "medic_drone");
       if (st >= 8) pool.push("disruptor", "sweep_laser", "wind_ronin");
       if (st >= 9) pool.push("fission_core", "fission_core");
+      if (st >= 11) pool.push("santa_08c");
       return pool[Math.floor(Math.random() * pool.length)];
     }
 
@@ -1376,7 +1382,7 @@
         const guaranteed = [
           "diagonal", "prism_beam", "weaver", "hook_unit", "jammer",
           "boomerang_mage", "crossweaver", "meteor_caster", "anchor",
-          "distorter", "cage_warden", "disruptor", "sweep_laser", "fission_core", "aegis_colossus", "wind_ronin", "medic_drone"
+          "distorter", "cage_warden", "disruptor", "sweep_laser", "fission_core", "aegis_colossus", "wind_ronin", "medic_drone", "santa_08c"
         ];
         for (let k = 0; k < Math.min(guaranteed.length, 5); k++) {
           q[k % q.length] = guaranteed[(safeSt + k * 3) % guaranteed.length];
@@ -1497,7 +1503,7 @@
       let mult = 1.0;
       const isSpecialType = [
         "weaver", "distorter", "jammer", "anchor", "disruptor",
-        "prism_beam", "hook_unit", "boomerang_mage", "meteor_caster", "cage_warden", "sweep_laser", "fission_core", "aegis_colossus", "wind_ronin", "medic_drone"
+        "prism_beam", "hook_unit", "boomerang_mage", "meteor_caster", "cage_warden", "sweep_laser", "fission_core", "aegis_colossus", "wind_ronin", "medic_drone", "santa_08c"
       ].includes(e.type);
       if (state.runApex.has("star_breaker") && (e.stunTimer > 0 || isSpecialType || e.isBoss)) mult *= 1.5;
       if (e.isBoss && e.stunTimer > 0) mult *= 1.6;
@@ -2650,6 +2656,51 @@
           e.vx = lerp(e.vx, (dx / d) * e.speed, extDt * 2.6);
           e.vy = lerp(e.vy, (dy / d) * e.speed, extDt * 2.6);
           afterimages.push({ x: e.x, y: e.y, r: e.radius, c: e.color, life: 0.14 });
+        } else if (e.type === "santa_08c") {
+          // 相対論サンタ: 普段は周回しながら星弾、周期的に0.8cダッシュでプレゼント爆弾を撒く
+          if (e.santaState === "telegraph") {
+            e.vx = 0; e.vy = 0; e.faceAng = e.dashAng;
+            e.santaT -= extDt;
+            if (e.santaT <= 0) {
+              e.santaState = "dash"; e.santaT = 1.05; e.giftLeft = 5; e.giftCd = 0.05;
+              e.vx = Math.cos(e.dashAng) * 820; e.vy = Math.sin(e.dashAng) * 820;
+              spawnText(e.x, e.y - 42, "0.8c! γ=5/3", "#ff2e4d", 18);
+              sound.warpPing();
+            }
+          } else if (e.santaState === "dash") {
+            e.faceAng = e.dashAng;
+            afterimages.push({ x: e.x, y: e.y, r: e.radius, c: "#ff2e4d", life: 0.22 });
+            e.santaT -= extDt;
+            if (e.giftLeft > 0 && (e.giftCd -= extDt) <= 0) {
+              e.giftLeft--; e.giftCd = 0.17;
+              const giftColors = ["#ff2e4d", "#2ee66b", "#ffd54f"];
+              if (zones.length < 18) {
+                zones.push({ id: enemySeq++, kind: "meteor", gift: true, x: e.x, y: e.y, r: 68, delay: 0.95, maxDelay: 0.95, activeT: 0, ownerId: e.id, color: giftColors[e.giftLeft % 3], dmg: Math.round(e.atk * 1.25), exploded: false });
+              }
+              spawnText(e.x, e.y - 34, "🎁", "#ffd54f", 16);
+            }
+            if (e.santaT <= 0) { e.santaState = "roam"; e.santaT = 3.4; e.fireCd = 1.2; }
+          } else {
+            const perpX = -dy / d, perpY = dx / d;
+            const desired = d > 330 ? e.speed : (d < 220 ? -e.speed * 0.55 : 0);
+            e.vx = lerp(e.vx, (dx/d)*desired + perpX * 85, extDt*2);
+            e.vy = lerp(e.vy, (dy/d)*desired + perpY * 85, extDt*2);
+            e.faceAng = Math.atan2(e.vy, e.vx);
+            if ((e.fireCd -= extDt) <= 0 && d < 680) {
+              e.fireCd = 2.3;
+              const aim = Math.atan2(dy, dx);
+              for (let k = -1; k <= 1; k++) {
+                if (eBullets.length < MAX_EBULLETS) eBullets.push({ x: e.x, y: e.y, vx: Math.cos(aim+k*0.24)*265, vy: Math.sin(aim+k*0.24)*265, r: 7, dmg: e.atk, life: 5, ownerId: e.id, isBossOrb: k === 0 });
+              }
+            }
+            e.santaT -= extDt;
+            if (e.santaT <= 0 && d < 780) {
+              e.santaState = "telegraph"; e.santaT = 0.75;
+              e.dashAng = Math.atan2(player.y + player.vy * 0.35 - e.y, player.x + player.vx * 0.35 - e.x);
+              spawnText(e.x, e.y - 42, "配達開始…", "#ffd54f", 15);
+              sound.beamCharge();
+            }
+          }
         } else if (e.type === "sweep_laser") {
           const desired = d > 290 ? e.speed : (d < 160 ? -e.speed * 0.5 : 0);
           e.vx = lerp(e.vx, (dx/d)*desired, extDt*1.6); e.vy = lerp(e.vy, (dy/d)*desired, extDt*1.6);
@@ -2737,7 +2788,7 @@
         const maxDist = Math.max(vw, vh) * 0.82 + 160;
         const ndx = e.x - player.x, ndy = e.y - player.y;
         const nd = Math.hypot(ndx, ndy);
-        if (nd > maxDist && e.type !== "diagonal") {
+        if (nd > maxDist && e.type !== "diagonal" && !(e.type === "santa_08c" && e.santaState === "dash")) {
           e.x = player.x + (ndx / nd) * maxDist;
           e.y = player.y + (ndy / nd) * maxDist;
         }
@@ -3107,6 +3158,12 @@
             ctx.beginPath(); ctx.arc(px, py, z.r * p, 0, Math.PI * 2); ctx.fill();
             ctx.strokeStyle = z.color; ctx.lineWidth = 2.5;
             ctx.beginPath(); ctx.arc(px, py, z.r, 0, Math.PI * 2); ctx.stroke();
+            if (z.gift) {
+              const gs = 15 + p * 7;
+              ctx.fillStyle = z.color; ctx.fillRect(px - gs, py - gs, gs * 2, gs * 2);
+              ctx.fillStyle = "#ffd54f"; ctx.fillRect(px - 3, py - gs, 6, gs * 2); ctx.fillRect(px - gs, py - 3, gs * 2, 6);
+              ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.strokeRect(px - gs, py - gs, gs * 2, gs * 2);
+            }
           } else {
             const a = clamp(z.activeT / 0.28, 0, 1);
             ctx.fillStyle = `rgba(255,220,240,${a * 0.85})`;
@@ -3234,6 +3291,12 @@
           ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + Math.cos(e.hookAng)*520, py + Math.sin(e.hookAng)*520); ctx.stroke(); ctx.restore();
         }
 
+        if (e.type === "santa_08c" && e.santaState === "telegraph") {
+          ctx.save(); ctx.strokeStyle = "rgba(255,46,77,0.85)"; ctx.lineWidth = 3; ctx.setLineDash([14, 8]);
+          ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + Math.cos(e.dashAng)*950, py + Math.sin(e.dashAng)*950); ctx.stroke();
+          ctx.setLineDash([]); ctx.fillStyle = "#ffd54f"; ctx.font = "bold 15px sans-serif"; ctx.textAlign = "center";
+          ctx.fillText("0.8c 配達ルート", px, py - e.radius - 16); ctx.restore();
+        }
         if (e.type === "aegis_colossus" && (e.ultState === "channel" || e.ultState === "leap")) {
           const [tx, ty] = warpPoint(e.ultX, e.ultY, wells);
           ctx.save();
@@ -3264,7 +3327,33 @@
         ctx.strokeStyle = e.hitFlash > 0 ? "#fff" : e.color;
         ctx.fillStyle = e.hitFlash > 0 ? "rgba(255,255,255,0.6)" : "rgba(18,12,28,0.88)";
         ctx.lineWidth = 2.2;
-        if (e.type === "prism_beam") {
+        if (e.type === "santa_08c") {
+          // 進行方向を向かせ、0.8cダッシュ中はローレンツ収縮で横に潰れる (sqrt(1-0.8^2)=0.6)
+          ctx.rotate((e.faceAng || 0) - e.angle);
+          if (e.santaState === "dash") ctx.scale(0.6, 1);
+          const R = e.radius;
+          // トナカイ（前方）
+          ctx.strokeStyle = "#c98a4b"; ctx.fillStyle = "rgba(90,55,25,0.9)"; ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.ellipse(R*1.55, 0, R*0.55, R*0.34, 0, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.arc(R*2.05, -R*0.28, R*0.26, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = "#ffd54f"; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(R*2.05, -R*0.5); ctx.lineTo(R*1.85, -R*0.95); ctx.moveTo(R*2.15, -R*0.5); ctx.lineTo(R*2.35, -R*0.95); ctx.stroke();
+          ctx.fillStyle = "#ff2e4d"; ctx.beginPath(); ctx.arc(R*2.3, -R*0.22, 3.2, 0, Math.PI*2); ctx.fill();
+          // ソリ
+          ctx.strokeStyle = "#ffd54f"; ctx.lineWidth = 3; ctx.lineCap = "round";
+          ctx.beginPath(); ctx.moveTo(-R*1.25, R*0.72); ctx.lineTo(R*1.15, R*0.72); ctx.quadraticCurveTo(R*1.5, R*0.72, R*1.45, R*0.35); ctx.stroke();
+          ctx.fillStyle = e.hitFlash > 0 ? "rgba(255,255,255,0.7)" : "#c8102e"; ctx.strokeStyle = "#fff"; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(-R*1.05, R*0.55); ctx.lineTo(R*0.95, R*0.55); ctx.lineTo(R*0.75, -R*0.05); ctx.lineTo(-R*0.85, -R*0.05); ctx.closePath(); ctx.fill(); ctx.stroke();
+          // プレゼント袋
+          ctx.fillStyle = "#2e9e4f"; ctx.beginPath(); ctx.arc(-R*0.72, -R*0.32, R*0.42, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = "#ffd54f"; ctx.fillRect(-R*0.72-2, -R*0.32-R*0.42, 4, R*0.84);
+          // サンタ（白ひげ＋赤帽子）
+          ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(R*0.28, -R*0.38, R*0.4, 0, Math.PI*2); ctx.fill();
+          ctx.fillStyle = "#ffcf9e"; ctx.beginPath(); ctx.arc(R*0.34, -R*0.58, R*0.3, 0, Math.PI*2); ctx.fill();
+          ctx.fillStyle = "#ff2e4d"; ctx.beginPath(); ctx.moveTo(R*0.02, -R*0.78); ctx.lineTo(R*0.68, -R*0.78); ctx.lineTo(R*0.18, -R*1.35); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = "#fff"; ctx.fillRect(R*0.0, -R*0.86, R*0.7, R*0.16);
+          ctx.beginPath(); ctx.arc(R*0.18, -R*1.35, R*0.15, 0, Math.PI*2); ctx.fill();
+        } else if (e.type === "prism_beam") {
           ctx.beginPath(); ctx.moveTo(e.radius * 1.25, 0); ctx.lineTo(0, e.radius * 0.78); ctx.lineTo(-e.radius * 1.1, 0); ctx.lineTo(0, -e.radius * 0.78); ctx.closePath();
           ctx.fill(); ctx.stroke();
           ctx.fillStyle = "#ff5577"; ctx.beginPath(); ctx.arc(0, 0, 5.5, 0, Math.PI * 2); ctx.fill();
@@ -3690,6 +3779,7 @@
     document.getElementById("labFission").addEventListener("click", () => { spawnEnemy("fission_core", player.x + 280, player.y - 120); spawnEnemy("fission_core", player.x - 280, player.y + 120); });
     document.getElementById("labAegis").addEventListener("click", () => { spawnEnemy("aegis_colossus", player.x + 300, player.y - 140); });
     document.getElementById("labMusePack").addEventListener("click", () => { spawnEnemy("wind_ronin", player.x + 300, player.y - 120); spawnEnemy("medic_drone", player.x - 260, player.y - 160); spawnEnemy("bastion", player.x - 120, player.y - 260); const labBastion = enemies[enemies.length - 1]; if (labBastion) labBastion.hp = Math.round(labBastion.maxHp * 0.5); });
+    document.getElementById("labSanta").addEventListener("click", () => { spawnEnemy("santa_08c", player.x + 320, player.y - 180); });
     document.getElementById("labLolPack").addEventListener("click", () => {
       spawnEnemy("hook_unit", player.x - 280, player.y - 90);
       spawnEnemy("boomerang_mage", player.x + 280, player.y - 90);
